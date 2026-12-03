@@ -45,15 +45,9 @@ final class GameSaves {
         catch (Exception failure) { return "Unreadable slot — loading will show details"; }
     }
     void autosave(String value, int retention) throws IOException {
-        if (retention != 3 && retention != 5 && retention != 10) throw new IllegalArgumentException("Unsupported retention");
-        String oldest = "auto-0";
-        for (int i = 0; i < retention; i++) {
-            String name = "auto-" + i;
-            if (!slot(name).exists()) { oldest = name; break; }
-            if (slot(name).lastModified() < slot(oldest).lastModified()) oldest = name;
-        }
-        write(oldest, value);
+        AutosaveRotation.write(directory, value, retention);
     }
+
     List<String> autosaves() {
         List<String> names = new ArrayList<>();
         // Older slots remain available if the user lowers retention; never silently delete backups.

@@ -6,6 +6,7 @@ output=$(mktemp -d)
 trap 'rm -rf "$output"' EXIT
 "$JAVA_HOME/bin/javac" -classpath "$ANDROID_HOME/platforms/android-36/android.jar" -d "$output" \
   android/app/src/main/java/org/civ3touch/spike/SaveFiles.java \
+  android/app/src/main/java/org/civ3touch/spike/AutosaveRotation.java \
   android/app/src/main/java/org/civ3touch/spike/GameSaves.java tests/saves/AndroidSaveSlotsTest.java
 "$ANDROID_HOME/build-tools/35.0.0/d8" --lib "$ANDROID_HOME/platforms/android-36/android.jar" \
   --output "$output" "$output"/org/civ3touch/spike/*.class

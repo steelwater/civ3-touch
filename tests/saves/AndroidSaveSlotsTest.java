@@ -8,7 +8,11 @@ import org.json.JSONObject;
 
 /** Run against Android's real AtomicFile compatibility reader and filesystem, via app_process. */
 public final class AndroidSaveSlotsTest {
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
+        try { run(args); }
+        catch (Throwable failure) { failure.printStackTrace(); System.exit(1); }
+    }
+    private static void run(String[] args) throws Exception {
         File root = Files.createTempDirectory(new File(args[0]).toPath(), "civ3touch-slots-").toFile();
         GameSaves saves = new GameSaves(root);
         String prior = "{\"turn\":7}";
@@ -40,8 +44,28 @@ public final class AndroidSaveSlotsTest {
         AtomicFile legacy = new AtomicFile(new File(root, "recovery.json"));
         FileOutputStream output = legacy.startWrite(); output.write("incomplete".getBytes()); output.close();
         if (new JSONObject(saves.read(true)).getInt("turn") != 9) throw new AssertionError("Interrupted AtomicFile read");
+        for (int retention : new int[]{3, 5, 10}) {
+            File tied = new File(root, "ties-" + retention);
+            for (int turn = 1; turn <= retention * 4; turn++) {
+                // New storage instance on each write: no in-memory cursor may hide restart failures.
+                GameSaves restarted = new GameSaves(tied);
+                restarted.autosave("{\"turn\":" + turn + "}", retention);
+                java.util.Set<Integer> actual = new java.util.TreeSet<>();
+                for (String name : restarted.autosaves()) {
+                    if (!new File(tied, name + ".json").setLastModified(1000000L)
+                            || new File(tied, name + ".json").lastModified() != 1000000L)
+                        throw new AssertionError("Cannot force tied timestamps");
+                    actual.add(new JSONObject(restarted.read(name)).getInt("turn"));
+                }
+                java.util.Set<Integer> expected = new java.util.TreeSet<>();
+                for (int n = Math.max(1, turn - retention + 1); n <= turn; n++) expected.add(n);
+                if (!actual.equals(expected)) throw new AssertionError("Newest " + retention + " checkpoints after restart: " + actual + " != " + expected);
+            }
+            for (File child : tied.listFiles()) Files.delete(child.toPath());
+            Files.delete(tied.toPath());
+        }
         for (File child : root.listFiles()) Files.delete(child.toPath());
         Files.delete(root.toPath());
-        System.out.println("PASS: Android slot isolation, date/turn labels, legacy backup recovery, interrupted writes and 3/10 slot retention");
+        System.out.println("PASS: Android slot isolation, date/turn labels, legacy backup recovery, interrupted writes and tied-timestamp 3/5/10 retention across storage recreation");
     }
 }
