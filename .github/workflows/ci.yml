@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # Slice 2 targets its unmerged decoder prerequisite.
+    branches: [main, codex/milestone-8-dcl-proof]
   workflow_dispatch:
 permissions:
   contents: read

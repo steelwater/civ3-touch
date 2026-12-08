@@ -7,3 +7,4 @@ Notable changes to Civ3Touch are documented here.
 ### Added
 
 - Host compatibility tooling can validate a single bounded PKWare DCL stream and report malformed, incomplete or trailing input. This prepares for future BIQ inspection.
+- Host compatibility tooling can inspect the observed Conquests BICX 12.8 rules profile and validate selected resource and technology references.
