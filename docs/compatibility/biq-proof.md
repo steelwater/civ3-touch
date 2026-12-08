@@ -47,4 +47,4 @@ print("18 sections and the recorded resource-to-technology reference match M6")
 PY
 ```
 
-The 12.8 sample remains a candidate rules file. The 12.7 scenario and other versions are outside this profile. This slice does not evaluate ignored field semantics, gameplay, scenario maps, mod media, or original SAV files. The stacked branch targets Slice 1 until its merge is separately approved. Retargeting to main requires confirming the dependency is present and rerunning CI.
+The 12.8 sample remains a candidate rules file. The 12.7 scenario and other versions are outside this profile. This slice does not evaluate ignored field semantics, gameplay, scenario maps, mod media, or original SAV files. Slice 2 was developed on top of Slice 1 and retargeted to main after the decoder dependency merged. The owner waived physical-device testing for these two host-only slices in [issue #11](https://github.com/steelwater/civ3-touch/issues/11). The waiver excludes Milestone 7 and does not waive automated regression checks.
