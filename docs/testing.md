@@ -2,7 +2,7 @@
 
 ## Milestone 6
 
-Run `python3 scripts/compatibility/test_inspect_header.py` for the isolated research probe; CI includes it without proprietary fixtures. See the [compatibility verification report](compatibility/verification.md) for exact bounds, local sample reproduction, current results and blocked original-save comparisons. Existing Rust replay/resource tests and Android build/lint remain the regression gates. The probe is host-only and does not load rules, scenarios or saves into gameplay.
+Run `python3 -m unittest discover -s scripts/compatibility -p 'test_*.py'` for the host header and DCL proofs. CI runs these suites with synthetic fixtures. See the [DCL proof](compatibility/dcl-proof.md) for limits and private sample verification. See the [compatibility verification report](compatibility/verification.md) for exact bounds, local sample reproduction, current results and blocked original-save comparisons. Existing Rust replay/resource tests and Android build/lint remain the regression gates. The probe is host-only and does not load rules, scenarios or saves into gameplay.
 
 ## Milestone 5
 
