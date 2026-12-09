@@ -1,5 +1,9 @@
 # Civ3Touch verification and CI
 
+## Milestone 8 Slice 4
+
+Run the host discovery command below for the scenario framing and declared-root cases. The [private sample procedure](compatibility/scenario-framing.md) verifies hashes and exact EOF locally.
+
 ## Milestone 6
 
 Run `python3 -m unittest discover -s scripts/compatibility -p 'test_*.py'` for the host header, DCL, BIQ and scenario catalog proofs. CI runs these suites with synthetic fixtures. See the [DCL proof](compatibility/dcl-proof.md) and the [BIQ proof](compatibility/biq-proof.md) for limits and private sample verification. See the [scenario catalog proof](compatibility/scenario-catalog.md) for synthetic path and link coverage. See the [compatibility verification report](compatibility/verification.md) for exact bounds, local sample reproduction, current results and blocked original-save comparisons. Existing Rust replay/resource tests and Android build/lint remain the regression gates. The probe is host-only and does not load rules, scenarios or saves into gameplay.
