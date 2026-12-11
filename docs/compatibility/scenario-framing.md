@@ -46,3 +46,9 @@ PY
 ```
 
 Run the [synthetic regression suites](../testing.md) for malformed inputs and policy boundaries. Device testing was waived for this host-only slice. A later slice could compare a separately authorized 12.7 scenario with multiple declared roots against the same pinned layout. Original runtime precedence would additionally require a controlled original-game comparison.
+
+## Acceptance
+
+The owner accepted this host-only research scope on 11 December 2026 and confirmed the Slice 4 physical-device testing waiver. [PR #15](https://github.com/steelwater/civ3-touch/pull/15) integrated reviewed head `17c7cba954364ef7aa7d9fc93964c4596a10cb9f` into `main` at `7a66bef327e55b1681a772eaffdc6452c07d7bb1`. The required [PR check](https://github.com/steelwater/civ3-touch/actions/runs/48195179949) and [post-merge CI](https://github.com/steelwater/civ3-touch/actions/runs/48677258779) passed, including host compatibility, Rust save/replay, source and vendor policy, and Android build/lint. [Issue #13](https://github.com/steelwater/civ3-touch/issues/13) records the scope and verification.
+
+Milestone 8 remains **In Progress**. Milestone 7 remains **Testing**, with physical-device testing deferred until February 2027. The [Slice 5 proposal and tracking issue](https://github.com/steelwater/civ3-touch/issues/16) await owner approval for implementation and any additional private samples.
