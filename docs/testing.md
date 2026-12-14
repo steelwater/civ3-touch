@@ -1,8 +1,8 @@
 # Civ3Touch verification and CI
 
-## Milestone 8 Slice 4
+## Milestone 8 Slices 4 and 5
 
-Run the host discovery command below for the scenario framing and declared-root cases. The [private sample procedure](compatibility/scenario-framing.md) verifies hashes and exact EOF locally.
+Run the host discovery command below for the scenario framing and declared-root cases. The [three-profile reproduction procedure](compatibility/scenario-profiles.md#private-reproduction) verifies hashes and exact EOF locally.
 
 ## Milestone 6
 

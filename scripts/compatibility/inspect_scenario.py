@@ -1,4 +1,4 @@
-"""Read-only framing proof for the single observed Conquests 12.7 scenario shape."""
+"""Read-only framing proof for three observed Conquests 12.7 scenario shapes."""
 
 from dataclasses import dataclass
 from struct import unpack_from
@@ -8,13 +8,21 @@ from scenario_catalog import CatalogError, Limits as PathLimits, _parts
 
 # Keep the two BICX minor versions independent. Order and cardinality identify
 # this narrow sample shape. Ordinary payloads are skipped by their length word.
-PROFILE = (
+CONTROL = (
     ("BLDG", 27), ("CTZN", 4), ("CULT", 6), ("DIFF", 8), ("ERAS", 4),
     ("ESPN", 9), ("EXPR", 4), ("GOOD", 18), ("GOVT", 6), ("RULE", 1),
     ("PRTO", 31), ("RACE", 8), ("TECH", 46), ("TFRM", 13), ("TERR", 14),
     ("WSIZ", 5), ("FLAV", 1), ("WCHR", 1), ("WMAP", 1), ("TILE", 3780),
     ("CONT", 23), ("SLOC", 7), ("CITY", 0), ("UNIT", 55), ("CLNY", 0),
     ("GAME", 1), ("LEAD", 7),
+)
+# Keep counts correlated. Combining individual allowed counts would admit
+# unobserved layouts and could increase the total record budget.
+PROFILES = (
+    dict(CONTROL),
+    dict(CONTROL, BLDG=25, GOOD=21, GOVT=4, PRTO=17, RACE=7, TECH=31,
+         TILE=3600, CONT=12, SLOC=6, CITY=3, UNIT=0, LEAD=6),
+    dict(CONTROL, TILE=1800, CONT=12, SLOC=4, UNIT=14, LEAD=4),
 )
 DCL_LIMITS = DecodeLimits(32768, 300000, 1000000)
 PATH_LIMITS = PathLimits()
@@ -33,6 +41,9 @@ class Evidence:
     eof: int
     field_offset: int
     root_lengths: tuple
+    width: int
+    height: int
+    playable_count: int
 
 
 def _root_lengths(field, offset):
@@ -94,12 +105,17 @@ def inspect_decoded(data):
         raise ScenarioError("unsupported_header", 0)
 
     sections = []
-    for tag, count in PROFILE:
+    candidates = PROFILES
+    for tag, _ in CONTROL:
         start = take(4)
         if data[start:cursor] != tag.encode("ascii"):
             raise ScenarioError("unexpected_section", start)
-        if number() != count:
+        count = number()
+        candidates = tuple(p for p in candidates if p[tag] == count)
+        if not candidates:
             raise ScenarioError("unsupported_count", start + 4)
+        if tag == "TILE" and width * height != 2 * count:
+            raise ScenarioError("tile_mismatch", start + 4)
         sections.append((tag, start, count))
         if tag == "FLAV":
             if number() != 7:
@@ -115,17 +131,31 @@ def inspect_decoded(data):
             if not 0 < length <= 8192:
                 raise ScenarioError("record_length", record)
             take(length)
-            if tag == "GAME":
-                # The reference's two arrays each add one int per playable civ.
-                # Only the seven-civ, 7389-byte payload was observed.
-                if length != 7389 or unpack_from("<i", data, record + 12)[0] != 7:
+            if tag == "WMAP":
+                # Packed header, resource IDs, then a 164-byte fixed tail.
+                if length < 168:
+                    raise ScenarioError("unsupported_map", record)
+                resources = unpack_from("<i", data, record + 4)[0]
+                if resources != candidates[0]["GOOD"] or length != 168 + 4 * resources:
+                    raise ScenarioError("unsupported_map", record)
+                tail = record + 8 + 4 * resources
+                height = unpack_from("<i", data, tail + 4)[0]
+                width = unpack_from("<i", data, tail + 24)[0]
+                if width <= 0 or height <= 0:
+                    raise ScenarioError("invalid_dimensions", record)
+            elif tag == "GAME":
+                # Both arrays have one int per playable civ. TILE has already
+                # distinguished the three profiles, including their LEAD counts.
+                playable = candidates[0]["LEAD"]
+                if (length != 7333 + 8 * playable
+                        or unpack_from("<i", data, record + 12)[0] != playable):
                     raise ScenarioError("unsupported_game", record)
-                field_offset = record + 120 + 4 * 7
+                field_offset = record + 120 + 4 * playable
 
     if cursor != len(data):
         raise ScenarioError("trailing_data", cursor)
     roots = _root_lengths(data[field_offset:field_offset + 5200], field_offset)
-    return Evidence(tuple(sections), cursor, field_offset, roots)
+    return Evidence(tuple(sections), cursor, field_offset, roots, width, height, playable)
 
 
 def inspect_compressed(data):
