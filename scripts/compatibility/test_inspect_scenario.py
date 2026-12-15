@@ -89,9 +89,10 @@ class ScenarioTest(unittest.TestCase):
                 inspect_decoded(data[:end])
             self.assertEqual((error.exception.code, error.exception.offset), ("truncated", offset))
         pack_into("<i", data, last, 46)
-        with self.assertRaises(ScenarioError) as error:
-            inspect_decoded(data)
-        self.assertEqual((error.exception.code, error.exception.offset), ("tile_length", last))
+        for changed in (data, data[:last + 4]):
+            with self.assertRaises(ScenarioError) as error:
+                inspect_decoded(changed)
+            self.assertEqual((error.exception.code, error.exception.offset), ("tile_length", last))
 
     def test_mixed_counts_and_invalid_dynamic_ranges_stop_at_the_first_error(self):
         data, off = fixture(profile=1)
