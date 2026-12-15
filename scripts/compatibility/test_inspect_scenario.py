@@ -53,13 +53,15 @@ class ScenarioTest(unittest.TestCase):
         self.assertEqual(ScenarioCatalog(roots[::-1], entries).resolve("Tile"), "A/Tile")
 
     def test_three_count_sequences_reach_exact_eof_and_preserve_root_order(self):
-        for index, civs, tiles in [(0, 7, 3780), (1, 6, 3600), (2, 4, 1800)]:
+        for index, civs, tiles, width in [(0, 7, 3780, 126), (1, 6, 3600, 120), (2, 4, 1800, 60)]:
             data, off = fixture(b"North;E", profile=index)
             with patch("builtins.open", side_effect=AssertionError("unexpected I/O")):
                 report = inspect_decoded(data)
             self.assertEqual(report.playable_count, civs)
             self.assertEqual(report.field_offset + 5200 + 4 * civs + 2017, off["LEAD"])
             self.assertEqual(report.root_lengths, (5, 1))
+            self.assertEqual(report.width, width)
+            self.assertEqual(report.height, 60)
             self.assertEqual(report.width * report.height, tiles * 2)
             self.assertEqual(report.eof, len(data))
 
