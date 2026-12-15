@@ -19,7 +19,9 @@ def fixture(value=b"", first_size=1, profile=0):
         data.extend(tag.encode() + pack("<i", count))
         for i in range(count):
             size = first_size if (tag, i) == ("BLDG", 0) else 1
-            if tag == "WMAP":
+            if tag == "TILE":
+                payload = bytes(45)
+            elif tag == "WMAP":
                 resources = counts["GOOD"]
                 payload = bytearray(168 + 4 * resources)
                 pack_into("<i", payload, 0, resources)
@@ -64,6 +66,32 @@ class ScenarioTest(unittest.TestCase):
             self.assertEqual(report.height, 60)
             self.assertEqual(report.width * report.height, tiles * 2)
             self.assertEqual(report.eof, len(data))
+
+    def test_tile_lengths_cannot_compensate_for_each_other(self):
+        for profile in range(3):
+            data, off = fixture(profile=profile)
+            first = off["TILE"] + 8
+            for pos in (first, first + 49, off["CONT"] - 98):
+                for size in (44, 46):
+                    changed = data.copy()
+                    pack_into("<i", changed, pos, size)
+                    pack_into("<i", changed, pos + 4 + size, 90 - size)
+                    with self.assertRaises(ScenarioError) as error:
+                        inspect_decoded(changed)
+                    self.assertEqual((error.exception.code, error.exception.offset),
+                                     ("tile_length", pos))
+
+    def test_last_tile_stops_at_a_bad_length_or_incomplete_payload(self):
+        data, off = fixture()
+        last = off["CONT"] - 49
+        for end, offset in [(last + 3, last), (last + 48, last + 4)]:
+            with self.assertRaises(ScenarioError) as error:
+                inspect_decoded(data[:end])
+            self.assertEqual((error.exception.code, error.exception.offset), ("truncated", offset))
+        pack_into("<i", data, last, 46)
+        with self.assertRaises(ScenarioError) as error:
+            inspect_decoded(data)
+        self.assertEqual((error.exception.code, error.exception.offset), ("tile_length", last))
 
     def test_mixed_counts_and_invalid_dynamic_ranges_stop_at_the_first_error(self):
         data, off = fixture(profile=1)

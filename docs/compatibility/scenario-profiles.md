@@ -44,4 +44,26 @@ Retain the 32768-byte input, 300000-byte output, 1000000 decoder work units, 27 
 
 Use only the three authorized inventory entries in the owner's ignored extraction. Stop on missing identity, symlinks, changed size or digest, unexpected header or the first unsupported boundary. Never substitute another file. For each entry independently, follow the [control procedure](scenario-framing.md#private-reproduction) with its expected input size above. For the two new entries compare both SHA-256 values between runs instead of using the control hashes. Keep decoded data in memory. Compare the two returned Evidence values, including sections, width, height, playable_count, field_offset, root_lengths and eof, against this matrix. Derive each GAME payload as LEAD offset minus GAME offset minus 12. Run the [synthetic tests](../testing.md) without private inputs.
 
-Slice 5 awaits owner review. Physical-device testing is waived only for this host investigation. Milestone 8 remains In Progress and Milestone 7 remains Testing with device testing deferred until February 2027.
+The owner accepted Slice 5 on 15 December 2026 after [PR #18](https://github.com/steelwater/civ3-touch/pull/18) merged at `c0e3ba7`. The Slice 5 device waiver applies to that slice only. Milestone 8 remains In Progress and Milestone 7 remains Testing with device testing deferred until February 2027.
+
+## Slice 6 TILE record boundaries
+
+15 December 2026 · [Scope and decision](https://github.com/steelwater/civ3-touch/issues/19) · [Slice 5](https://github.com/steelwater/civ3-touch/issues/16)
+
+**Objective.** Reject the first incorrectly sized TILE record even when the next record compensates for the difference. Keep its payload opaque.
+
+**Reference.** The pinned [packed TILE structure](https://github.com/C7-Game/OpenCiv3/blob/6a8db067dc2c07ba28b5e648b4c6b0a0b771c769/QueryCiv3/BiqSections/Tile.cs) totals 49 bytes including the four-byte length word. The [reader](https://github.com/C7-Game/OpenCiv3/blob/6a8db067dc2c07ba28b5e648b4c6b0a0b771c769/QueryCiv3/Biq.cs) advances by count times the packed size.
+
+**Observed.** Every length word declared 45 payload bytes. Both passes matched compressed and decoded hashes, section boundaries and exact EOF. Ranges exclude the TILE tag and count and end at the CONT tag.
+
+| ID | Records | Decoded record range | Bytes |
+|---|---:|---:|---:|
+| S4-01 | 3780 | [71801, 257021) | 185220 |
+| S5-01 | 3600 | [56427, 232827) | 176400 |
+| S5-02 | 1800 | [71801, 160001) | 88200 |
+
+**Reproduction and acceptance.** In each authorized [private run](#private-reproduction), start eight bytes after the reported TILE tag. Check 49 bytes remain before CONT for each declared record, read the signed little-endian length at each step and advance 49 bytes only on 45. Require the cursor to equal CONT after the final record. Stop on the first mismatch. Never search for a replacement boundary.
+
+**Synthetic checks.** Previously, adjacent 44- and 46-byte payloads could pass with the correct total span. Require rejection in both orders on all profiles at the first incorrect word, before consuming its payload. Retain the generic record budget errors and distinguish incomplete length words from truncated payloads. Run the full [host suite](../testing.md), source/vendor checks, Rust regressions and Android CI before owner review.
+
+**Open questions.** A fixed stride identifies byte positions only. The [packed starting-location reference](https://github.com/C7-Game/OpenCiv3/blob/6a8db067dc2c07ba28b5e648b4c6b0a0b771c769/QueryCiv3/BiqSections/Sloc.cs) names X and Y. Coordinate origin, parity, row order, wrapping and the mapping to TILE indices remain unverified here. Equal-area dimension permutations can still pass the arithmetic check. Other count combinations remain unsupported. The three single-root observations provide no new evidence for multiple roots or original runtime precedence. Keep virtual lookup synthetic. Stop before new samples, coordinate semantics, filesystem resolution or gameplay.
