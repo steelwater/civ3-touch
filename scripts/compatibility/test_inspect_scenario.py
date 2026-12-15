@@ -2,15 +2,16 @@ import unittest
 from struct import pack, pack_into
 from unittest.mock import patch
 
-from inspect_scenario import PROFILE, ScenarioError, inspect_decoded
+from inspect_scenario import PROFILES, ScenarioError, inspect_decoded
 from scenario_catalog import CatalogError, Entry, ScenarioCatalog
 from test_inspect_biq import flavors, header
 
 
-def fixture(value=b"", first_size=1):
+def fixture(value=b"", first_size=1, profile=0):
     data = bytearray(header((12, 7)))
     offsets = {}
-    for tag, count in PROFILE:
+    counts = PROFILES[profile]
+    for tag, count in counts.items():
         offsets[tag] = len(data)
         if tag == "FLAV":
             data.extend(flavors())
@@ -18,10 +19,18 @@ def fixture(value=b"", first_size=1):
         data.extend(tag.encode() + pack("<i", count))
         for i in range(count):
             size = first_size if (tag, i) == ("BLDG", 0) else 1
-            if tag == "GAME":
-                payload = bytearray(7389)
-                pack_into("<i", payload, 8, 7)
-                payload[144:144 + len(value)] = value
+            if tag == "WMAP":
+                resources = counts["GOOD"]
+                payload = bytearray(168 + 4 * resources)
+                pack_into("<i", payload, 0, resources)
+                pack_into("<i", payload, len(payload) - 160, 60)
+                pack_into("<i", payload, len(payload) - 140, counts["TILE"] // 30)
+            elif tag == "GAME":
+                civs = counts["LEAD"]
+                payload = bytearray(12 + 4 * civs + 5304 + 4 * civs + 2017)
+                pack_into("<i", payload, 8, civs)
+                field = 116 + 4 * civs
+                payload[field:field + len(value)] = value
             else:
                 payload = bytes(size)
             data.extend(pack("<i", len(payload)) + payload)
@@ -43,6 +52,46 @@ class ScenarioTest(unittest.TestCase):
         self.assertEqual(ScenarioCatalog(roots, entries).resolve("Tile"), "Second/Tile")
         self.assertEqual(ScenarioCatalog(roots[::-1], entries).resolve("Tile"), "A/Tile")
 
+    def test_three_count_sequences_reach_exact_eof_and_preserve_root_order(self):
+        for index, civs, tiles, width in [(0, 7, 3780, 126), (1, 6, 3600, 120), (2, 4, 1800, 60)]:
+            data, off = fixture(b"North;E", profile=index)
+            with patch("builtins.open", side_effect=AssertionError("unexpected I/O")):
+                report = inspect_decoded(data)
+            self.assertEqual(report.playable_count, civs)
+            self.assertEqual(report.field_offset + 5200 + 4 * civs + 2017, off["LEAD"])
+            self.assertEqual(report.root_lengths, (5, 1))
+            self.assertEqual(report.width, width)
+            self.assertEqual(report.height, 60)
+            self.assertEqual(report.width * report.height, tiles * 2)
+            self.assertEqual(report.eof, len(data))
+
+    def test_mixed_counts_and_invalid_dynamic_ranges_stop_at_the_first_error(self):
+        data, off = fixture(profile=1)
+        world = off["WMAP"] + 8
+        game = off["GAME"] + 8
+        for pos, value, code, expected in [
+            (off["GOOD"] + 4, 18, "unsupported_count", off["GOOD"] + 4),
+            (off["TILE"] + 4, 2147483647, "unsupported_count", off["TILE"] + 4),
+            (world, 1, "unsupported_map", world),
+            (world + 4, -1, "unsupported_map", world),
+            (world + 4, 2147483647, "unsupported_map", world),
+            (world + 96, 0, "invalid_dimensions", world),
+            (world + 116, 2147483647, "tile_mismatch", off["TILE"] + 4),
+            (game, 7380, "unsupported_game", game),
+            (game, 7382, "unsupported_game", game),
+            (game + 12, 2147483647, "unsupported_game", game),
+            (game + 12, -1, "unsupported_game", game),
+        ]:
+            changed = data.copy()
+            pack_into("<i", changed, pos, value)
+            for _ in range(2):
+                with self.assertRaises(ScenarioError) as error:
+                    inspect_decoded(changed)
+                self.assertEqual((error.exception.code, error.exception.offset), (code, expected))
+        for end in (world + 5, game + 16, off["LEAD"] - 1):
+            with self.assertRaisesRegex(ScenarioError, "^truncated"):
+                inspect_decoded(data[:end])
+
     def test_ambiguous_declarations_agree_with_virtual_manifest_policy(self):
         for roots, code in [(("Root/A", "root/B"), "case_conflict"),
                             (("A", "A/B"), "overlapping_roots"),
@@ -51,7 +100,6 @@ class ScenarioTest(unittest.TestCase):
                 inspect_decoded(fixture(";".join(roots).encode())[0])
             with self.assertRaisesRegex(CatalogError, "^" + code):
                 ScenarioCatalog(roots, ())
-
 
     def test_field_rejects_ambiguous_and_unsafe_declarations(self):
         for value, code in [
