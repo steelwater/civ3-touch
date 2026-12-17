@@ -1,5 +1,9 @@
 # Civ3Touch verification and CI
 
+## Milestone 8 Slice 7
+
+Run `python3 -m unittest discover -s scripts/compatibility -p 'test_coordinate_indexing.py'` for the [coordinate study](compatibility/coordinate-indexing.md). The full host suite also discovers these tests. Use synthetic fixtures only. No private input or runtime comparison is needed.
+
 ## Milestone 8 Slices 4–6
 
 Run the host discovery command below for the scenario framing and declared-root cases. The [three-profile reproduction procedure](compatibility/scenario-profiles.md#private-reproduction) verifies hashes and exact EOF locally. The [TILE checks](compatibility/scenario-profiles.md#slice-6-tile-record-boundaries) cover compensating lengths and final-record truncation.
