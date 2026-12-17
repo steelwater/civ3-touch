@@ -130,6 +130,9 @@ def inspect_decoded(data):
             length = number()
             if not 0 < length <= 8192:
                 raise ScenarioError("record_length", record)
+            # All three profiles use 49-byte TILE records including the length word.
+            if tag == "TILE" and length != 45:
+                raise ScenarioError("tile_length", record)
             take(length)
             if tag == "WMAP":
                 # Packed header, resource IDs, then a 164-byte fixed tail.
